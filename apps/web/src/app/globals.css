@@ -243,9 +243,9 @@
     background: var(--muted-foreground);
   }
 }
-\n
-.bl-font-inter { font-family: "Inter", sans-serif; }\n
-.bl-font-roboto { font-family: "Roboto", sans-serif; }\n
-.bl-font-open-sans { font-family: "Open Sans", sans-serif; }\n
-.bl-font-playfair-display { font-family: "Playfair Display", serif; }\n
+
+.bl-font-inter { font-family: "Inter", sans-serif; }
+.bl-font-roboto { font-family: "Roboto", sans-serif; }
+.bl-font-open-sans { font-family: "Open Sans", sans-serif; }
+.bl-font-playfair-display { font-family: "Playfair Display", serif; }
 .bl-font-comic-neue { font-family: "Comic Neue", sans-serif; }
