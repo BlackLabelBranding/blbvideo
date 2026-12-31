@@ -117,7 +117,7 @@
   --breakpoint-xs: 30rem;
 
   /* Typography */
-  --font-sans: var(--font-inter), sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
 
   /* Font sizes */
   --text-base: 0.95rem;
@@ -243,3 +243,9 @@
     background: var(--muted-foreground);
   }
 }
+\n
+.bl-font-inter { font-family: "Inter", sans-serif; }\n
+.bl-font-roboto { font-family: "Roboto", sans-serif; }\n
+.bl-font-open-sans { font-family: "Open Sans", sans-serif; }\n
+.bl-font-playfair-display { font-family: "Playfair Display", serif; }\n
+.bl-font-comic-neue { font-family: "Comic Neue", sans-serif; }

@@ -1,17 +1,19 @@
-import {
-  Inter,
-  Roboto,
-  Open_Sans,
-  Playfair_Display,
-  Comic_Neue,
-} from "next/font/google";
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-700.css";
+import "@fontsource/roboto/latin-400.css";
+import "@fontsource/roboto/latin-700.css";
+import "@fontsource/open-sans/latin-400.css";
+import "@fontsource/open-sans/latin-700.css";
+import "@fontsource/playfair-display/latin-400.css";
+import "@fontsource/playfair-display/latin-700.css";
+import "@fontsource/comic-neue/latin-400.css";
+import "@fontsource/comic-neue/latin-700.css";
 
-// Configure all fonts
-const inter = Inter({ subsets: ["latin"] });
-const roboto = Roboto({ subsets: ["latin"], weight: ["400", "700"] });
-const openSans = Open_Sans({ subsets: ["latin"] });
-const playfairDisplay = Playfair_Display({ subsets: ["latin"] });
-const comicNeue = Comic_Neue({ subsets: ["latin"], weight: ["400", "700"] });
+const inter = { className: "bl-font-inter", style: { fontFamily: "Inter" } };
+const roboto = { className: "bl-font-roboto", style: { fontFamily: "Roboto" } };
+const openSans = { className: "bl-font-open-sans", style: { fontFamily: "Open Sans" } };
+const playfairDisplay = { className: "bl-font-playfair-display", style: { fontFamily: "Playfair Display" } };
+const comicNeue = { className: "bl-font-comic-neue", style: { fontFamily: "Comic Neue" } };
 
 // Export font class mapping for use in components
 export const FONT_CLASS_MAP = {
