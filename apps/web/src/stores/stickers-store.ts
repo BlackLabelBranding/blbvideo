@@ -1,238 +1,231 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import {
-	browseAll,
-	browseCategory,
-	searchAll,
-	searchStickers as searchStickersFromProviders,
-} from "@/lib/stickers";
-import type { StickerBrowseResult, StickerSearchResult } from "@/lib/stickers";
-import { STICKER_CATEGORIES } from "@/lib/stickers/categories";
-import type { StickerCategory } from "@/lib/stickers/types";
-import { registerDefaultStickerProviders } from "@/lib/stickers/providers";
-import { stickersRegistry } from "@/lib/stickers/registry";
-import { parseStickerId } from "@/lib/stickers/sticker-id";
+  getCollections,
+  getCollection,
+  searchIcons,
+  downloadSvgAsText,
+  svgToFile,
+  type IconSet,
+  type CollectionInfo,
+  type IconSearchResult,
+} from "@/lib/iconify-api";
+import { useProjectStore } from "@/stores/project-store";
+import { useMediaStore } from "@/stores/media-store";
+import { useTimelineStore } from "@/stores/timeline-store";
+import { usePlaybackStore } from "@/stores/playback-store";
+import { TIMELINE_CONSTANTS } from "@/constants/timeline-constants";
+import type { MediaFile } from "@/types/media";
 
-const MAX_RECENT_STICKERS = 50;
-let browseRequestVersion = 0;
-
-function isValidStickerId(value: unknown): value is string {
-	if (typeof value !== "string") {
-		return false;
-	}
-
-	try {
-		const parsed = parseStickerId({ stickerId: value });
-		return stickersRegistry.has(parsed.providerId);
-	} catch {
-		return false;
-	}
-}
-
-function sanitizeRecentStickers({
-	recentStickers,
-}: {
-	recentStickers: unknown;
-}): string[] {
-	registerDefaultStickerProviders({});
-
-	if (!Array.isArray(recentStickers)) {
-		return [];
-	}
-
-	const sanitized: string[] = [];
-	for (const stickerId of recentStickers) {
-		if (!isValidStickerId(stickerId)) {
-			continue;
-		}
-		if (sanitized.includes(stickerId)) {
-			continue;
-		}
-		sanitized.push(stickerId);
-		if (sanitized.length >= MAX_RECENT_STICKERS) {
-			break;
-		}
-	}
-
-	return sanitized;
-}
-
-type ViewMode = "search" | "browse";
+export type StickerCategory = "all" | "general" | "brands" | "emoji";
 
 interface StickersStore {
-	searchQuery: string;
-	selectedCategory: StickerCategory;
-	viewMode: ViewMode;
-	searchResults: StickerSearchResult | null;
-	browseContent: StickerBrowseResult | null;
-	recentStickers: string[];
-	isSearching: boolean;
-	isBrowsing: boolean;
+  searchQuery: string;
+  selectedCategory: StickerCategory;
+  selectedCollection: string | null;
+  viewMode: "search" | "browse" | "collection";
 
-	setSearchQuery: ({ query }: { query: string }) => void;
-	setSelectedCategory: ({ category }: { category: StickerCategory }) => void;
-	searchStickers: ({ query }: { query: string }) => Promise<void>;
-	browseStickers: () => Promise<void>;
-	addToRecentStickers: ({ stickerId }: { stickerId: string }) => void;
-	clearRecentStickers: () => void;
+  collections: Record<string, IconSet>;
+  currentCollection: CollectionInfo | null;
+  searchResults: IconSearchResult | null;
+  recentStickers: string[];
+  isLoadingCollections: boolean;
+  isLoadingCollection: boolean;
+  isSearching: boolean;
+  isDownloading: boolean;
+  addingSticker: string | null;
+
+  setSearchQuery: (query: string) => void;
+  setSelectedCategory: (category: StickerCategory) => void;
+  setSelectedCollection: (collection: string | null) => void;
+  setViewMode: (mode: "search" | "browse" | "collection") => void;
+
+  loadCollections: () => Promise<void>;
+  loadCollection: (prefix: string) => Promise<void>;
+  searchStickers: (query: string) => Promise<void>;
+  downloadSticker: (iconName: string) => Promise<File | null>;
+  addStickerToTimeline: (iconName: string) => Promise<void>;
+
+  addToRecentStickers: (iconName: string) => void;
+  clearRecentStickers: () => void;
 }
 
-export const useStickersStore = create<StickersStore>()(
-	persist(
-		(set, get) => ({
-			searchQuery: "",
-			selectedCategory: "all",
-			viewMode: "browse",
+const MAX_RECENT_STICKERS = 50;
 
-			searchResults: null,
-			browseContent: null,
-			recentStickers: [],
+export const useStickersStore = create<StickersStore>((set, get) => ({
+  searchQuery: "",
+  selectedCategory: "all",
+  selectedCollection: null,
+  viewMode: "browse",
 
-			isSearching: false,
-			isBrowsing: false,
+  collections: {},
+  currentCollection: null,
+  searchResults: null,
+  recentStickers: [],
 
-			setSearchQuery: ({ query }) => set({ searchQuery: query }),
+  isLoadingCollections: false,
+  isLoadingCollection: false,
+  isSearching: false,
+  isDownloading: false,
+  addingSticker: null,
 
-		setSelectedCategory: ({ category }) => {
-			set({
-				selectedCategory: category in STICKER_CATEGORIES ? category : "all",
-				browseContent: null,
-			});
+  setSearchQuery: (query) => set({ searchQuery: query }),
 
-			const query = get().searchQuery.trim();
-			if (query) {
-				void get().searchStickers({ query });
-				return;
-			}
+  setSelectedCategory: (category) =>
+    set({
+      selectedCategory: category,
+      viewMode: "browse",
+      selectedCollection: null,
+      currentCollection: null,
+    }),
 
-			void get().browseStickers();
-		},
+  setSelectedCollection: (collection) => {
+    set({
+      selectedCollection: collection,
+      viewMode: collection ? "collection" : "browse",
+      currentCollection: null,
+    });
 
-			searchStickers: async ({ query }: { query: string }) => {
-				const trimmedQuery = query.trim();
-				if (!trimmedQuery) {
-					set({ searchResults: null, viewMode: "browse" });
-					await get().browseStickers();
-					return;
-				}
+    if (collection) {
+      get().loadCollection(collection);
+    }
+  },
 
-				const category = get().selectedCategory;
-				const selectedCategory =
-					category in STICKER_CATEGORIES ? category : "all";
+  setViewMode: (mode) => set({ viewMode: mode }),
 
-				set({ isSearching: true, viewMode: "search" });
-				try {
-					if (selectedCategory === "all") {
-						const browseContent = await searchAll({ query: trimmedQuery });
-						set({ browseContent, searchResults: null });
-					} else {
-						const results = await searchStickersFromProviders({
-							query: trimmedQuery,
-							category: selectedCategory,
-							limit: 100,
-						});
-						set({ searchResults: results });
-					}
-				} catch (error) {
-					console.error("Search failed:", error);
-					set({ searchResults: null });
-				} finally {
-					set({ isSearching: false });
-				}
-			},
+  loadCollections: async () => {
+    set({ isLoadingCollections: true });
+    try {
+      const collections = await getCollections();
+      set({ collections });
+    } catch (error) {
+      console.error("Failed to load collections:", error);
+    } finally {
+      set({ isLoadingCollections: false });
+    }
+  },
 
-		browseStickers: async () => {
-			const version = ++browseRequestVersion;
-			const category = get().selectedCategory;
-			const selectedCategory =
-				category in STICKER_CATEGORIES ? category : "all";
+  loadCollection: async (prefix: string) => {
+    set({ isLoadingCollection: true });
+    try {
+      const collection = await getCollection(prefix);
+      set({ currentCollection: collection });
+    } catch (error) {
+      console.error(`Failed to load collection ${prefix}:`, error);
+      set({ currentCollection: null });
+    } finally {
+      set({ isLoadingCollection: false });
+    }
+  },
 
-			set({ isBrowsing: true, viewMode: "browse" });
-			try {
-				const browseContent =
-					selectedCategory === "all"
-						? await browseAll({
-								recentStickers: get().recentStickers,
-							})
-						: await browseCategory({
-								category: selectedCategory,
-							});
+  searchStickers: async (query: string) => {
+    if (!query.trim()) {
+      set({ searchResults: null, viewMode: "browse" });
+      return;
+    }
 
-				if (version !== browseRequestVersion) return;
-				set({ browseContent });
-			} catch (error) {
-				if (version !== browseRequestVersion) return;
-				console.error("Browse failed:", error);
-				set({ browseContent: null });
-			} finally {
-				if (version === browseRequestVersion) {
-					set({ isBrowsing: false });
-				}
-			}
-		},
+    const { selectedCategory } = get();
 
-		addToRecentStickers: ({ stickerId }: { stickerId: string }) => {
-			const sanitizedStickerIds = sanitizeRecentStickers({
-				recentStickers: [stickerId],
-			});
-			if (sanitizedStickerIds.length === 0) {
-				return;
-			}
+    set({ isSearching: true, viewMode: "search" });
+    try {
+      let category: string | undefined;
 
-			set((state) => {
-				const recent = [
-					sanitizedStickerIds[0],
-					...state.recentStickers.filter((s) => s !== sanitizedStickerIds[0]),
-				];
-				return {
-					recentStickers: recent.slice(0, MAX_RECENT_STICKERS),
-				};
-			});
+      if (selectedCategory !== "all") {
+        if (selectedCategory === "general") {
+          category = "General";
+        } else if (selectedCategory === "brands") {
+          category = "Brands / Social";
+        } else if (selectedCategory === "emoji") {
+          category = "Emoji";
+        }
+      }
 
-			if (get().viewMode === "browse" && get().selectedCategory === "all") {
-				void get().browseStickers();
-			}
-		},
+      const results = await searchIcons(query, 100, undefined, category);
+      set({ searchResults: results });
+    } catch (error) {
+      console.error("Search failed:", error);
+      set({ searchResults: null });
+    } finally {
+      set({ isSearching: false });
+    }
+  },
 
-			clearRecentStickers: () => {
-				set({ recentStickers: [] });
+  downloadSticker: async (iconName: string) => {
+    set({ isDownloading: true });
+    try {
+      const svgText = await downloadSvgAsText(iconName, {
+        width: 200,
+        height: 200,
+      });
 
-				if (get().viewMode === "browse" && get().selectedCategory === "all") {
-					void get().browseStickers();
-				}
-			},
-		}),
-		{
-			name: "stickers-settings",
-			version: 1,
-			migrate: (persistedState) => {
-				if (
-					typeof persistedState === "object" &&
-					persistedState !== null &&
-					"selectedCategory" in persistedState
-				) {
-					const typedState = persistedState as {
-						selectedCategory?: string;
-						recentStickers?: string[];
-					};
-					const category = typedState.selectedCategory ?? "all";
-					return {
-						...typedState,
-						selectedCategory:
-							category in STICKER_CATEGORIES
-								? (category as StickerCategory)
-								: "all",
-						recentStickers: sanitizeRecentStickers({
-							recentStickers: typedState.recentStickers ?? [],
-						}),
-					};
-				}
-				return persistedState;
-			},
-			partialize: (state) => ({
-				selectedCategory: state.selectedCategory,
-				recentStickers: state.recentStickers,
-			}),
-		},
-	),
-);
+      const fileName = `${iconName.replace(":", "-")}.svg`;
+      const file = svgToFile(svgText, fileName);
+
+      get().addToRecentStickers(iconName);
+
+      return file;
+    } catch (error) {
+      console.error(`Failed to download sticker ${iconName}:`, error);
+      return null;
+    } finally {
+      set({ isDownloading: false });
+    }
+  },
+
+  addStickerToTimeline: async (iconName: string) => {
+    set({ addingSticker: iconName });
+    try {
+      const { activeProject } = useProjectStore.getState();
+      if (!activeProject) {
+        throw new Error("No active project");
+      }
+
+      const file = await get().downloadSticker(iconName);
+      if (!file) {
+        throw new Error("Failed to download sticker");
+      }
+
+      const mediaItem: Omit<MediaFile, "id"> = {
+        name: iconName.replace(":", "-"),
+        type: "image",
+        file,
+        url: URL.createObjectURL(file),
+        width: 200,
+        height: 200,
+        duration: TIMELINE_CONSTANTS.DEFAULT_IMAGE_DURATION,
+        ephemeral: false,
+      };
+
+      const { addMediaFile } = useMediaStore.getState();
+      await addMediaFile(activeProject.id, mediaItem);
+
+      const added = useMediaStore
+        .getState()
+        .mediaFiles.find(
+          (m) => m.url === mediaItem.url && m.name === mediaItem.name
+        );
+      if (!added) {
+        throw new Error("Sticker not in media store");
+      }
+
+      const { currentTime } = usePlaybackStore.getState();
+      const { addElementAtTime } = useTimelineStore.getState();
+      addElementAtTime(added, currentTime);
+    } finally {
+      set({ addingSticker: null });
+    }
+  },
+
+  addToRecentStickers: (iconName: string) => {
+    set((state) => {
+      const recent = [
+        iconName,
+        ...state.recentStickers.filter((s) => s !== iconName),
+      ];
+      return {
+        recentStickers: recent.slice(0, MAX_RECENT_STICKERS),
+      };
+    });
+  },
+
+  clearRecentStickers: () => set({ recentStickers: [] }),
+}));
