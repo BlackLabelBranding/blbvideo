@@ -1,7 +1,6 @@
 // apps/web/src/constants/site.ts
 
-// TODO: Update to your final domain when ready.
-export const SITE_URL = "https://opencut.app";
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://blbvideo-web.vercel.app";
 
 export const SITE_INFO = {
   title: "Black Label Vision",
