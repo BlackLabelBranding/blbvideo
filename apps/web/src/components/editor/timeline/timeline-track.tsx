@@ -36,8 +36,8 @@ export function TimelineTrackContent({
   track: TimelineTrack;
   zoomLevel: number;
   onSnapPointChange?: (snapPoint: SnapPoint | null) => void;
-  rulerScrollRef: React.RefObject<HTMLDivElement>;
-  tracksScrollRef: React.RefObject<HTMLDivElement>;
+  rulerScrollRef: React.RefObject<HTMLDivElement | null>;
+  tracksScrollRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const { mediaFiles } = useMediaStore();
   const {

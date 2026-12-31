@@ -18,7 +18,7 @@ const key = process.env.MARBLE_WORKSPACE_KEY ?? "cmd4iw9mm0006l804kwqv0k46";
 
 async function fetchFromMarble<T>(endpoint: string): Promise<T> {
   try {
-    const response = await fetch(`${url}/${key}/${endpoint}`);
+    const response = await fetch(`${url}/${key}/${endpoint}`, { next: { revalidate: 900 }, signal: AbortSignal.timeout(5000) });
     if (!response.ok) {
       throw new Error(
         `Failed to fetch ${endpoint}: ${response.status} ${response.statusText}`
@@ -40,7 +40,7 @@ export async function getTags() {
 }
 
 export async function getSinglePost(slug: string) {
-  return fetchFromMarble<MarblePost>(`posts/${slug}`);
+  return fetchFromMarble<MarblePost>(`posts/${encodeURIComponent(slug)}`);
 }
 
 export async function getCategories() {

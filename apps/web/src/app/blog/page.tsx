@@ -6,20 +6,23 @@ import Link from "next/link";
 import { getPosts } from "@/lib/blog-query";
 import Image from "next/image";
 
+export const revalidate = 900;
+
 export const metadata: Metadata = {
-  title: "Blog - OpenCut",
+  title: "Blog - Black Label Vision",
   description:
-    "Read the latest news and updates about OpenCut, the free and open-source video editor.",
+    "Read the latest news and updates about Black Label Vision, the free and open-source video editor.",
   openGraph: {
-    title: "Blog - OpenCut",
+    title: "Blog - Black Label Vision",
     description:
-      "Read the latest news and updates about OpenCut, the free and open-source video editor.",
+      "Read the latest news and updates about Black Label Vision, the free and open-source video editor.",
     type: "website",
   },
 };
 
 export default async function BlogPage() {
-  const data = await getPosts();
+  const data = await getPosts().catch(() => undefined);
+  if (!data) return <main><Header /><p role="status">Articles are temporarily unavailable. Please try again later.</p></main>;
   if (!data || !data.posts) return <div>No posts yet</div>;
 
   return (
@@ -38,7 +41,7 @@ export default async function BlogPage() {
               Blog
             </h1>
             <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto leading-relaxed">
-              Read the latest news and updates about OpenCut, the free and
+              Read the latest news and updates about Black Label Vision, the free and
               open-source video editor.
             </p>
           </div>

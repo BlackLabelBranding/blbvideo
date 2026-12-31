@@ -1,7 +1,7 @@
 import { Header } from "@/components/header";
 import Prose from "@/components/ui/prose";
 import { Separator } from "@/components/ui/separator";
-import { getPosts, getSinglePost, processHtmlContent } from "@/lib/blog-query";
+import { getSinglePost, processHtmlContent } from "@/lib/blog-query";
 import { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -16,7 +16,7 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const slug = (await params).slug;
 
-  const data = await getSinglePost(slug);
+  const data = await getSinglePost(slug).catch(() => undefined);
 
   if (!data || !data.post) return {};
 
@@ -56,19 +56,13 @@ export async function generateMetadata({
   };
 }
 
-export async function generateStaticParams() {
-  const data = await getPosts();
-  if (!data || !data.posts.length) return [];
-
-  return data.posts.map((post) => ({
-    slug: post.slug,
-  }));
-}
+export const revalidate = 900;
 
 async function Page({ params }: PageProps) {
   const slug = (await params).slug;
-  const data = await getSinglePost(slug);
-  if (!data || !data.post) return notFound();
+  const data = await getSinglePost(slug).catch(() => undefined);
+  if (!data) return <main><Header /><p role="status">This article is temporarily unavailable. Please try again later.</p></main>;
+  if (!data.post) return notFound();
 
   const html = await processHtmlContent(data.post.content);
 

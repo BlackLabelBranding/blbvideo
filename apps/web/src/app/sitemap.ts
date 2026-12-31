@@ -2,8 +2,10 @@ import { SITE_URL } from "@/constants/site";
 import { getPosts } from "@/lib/blog-query";
 import type { MetadataRoute } from "next";
 
+export const revalidate = 900;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const data = await getPosts();
+  const data = await getPosts().catch(() => undefined);
 
   const postPages: MetadataRoute.Sitemap =
     data?.posts?.map((post) => ({
